@@ -1,3 +1,4 @@
+import json
 from typing import Any
 
 import pytest
@@ -369,3 +370,17 @@ async def test_non_finite_float_is_rejected(value: float, wrap: bool):
     async with Client(mcp) as client:
         with pytest.raises(MCPError, match=r"non-finite float .* at \$\.mean"):
             await client.read_resource("data://stats")
+
+
+@pytest.mark.parametrize("key", [float("nan"), float("inf"), float("-inf")])
+async def test_non_finite_dict_key_stays_valid_json(key: float):
+    mcp = FastMCP()
+
+    @mcp.resource("data://buckets")
+    def buckets() -> Any:
+        return {key: 1}
+
+    async with Client(mcp) as client:
+        result = await client.read_resource("data://buckets")
+
+    assert result[0].text == json.dumps({key: 1})

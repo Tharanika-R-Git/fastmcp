@@ -37,15 +37,16 @@ from fastmcp.utilities.types import CacheScope
 
 def _to_json(value: Any) -> str:
     """Serialize a resource value, rejecting NaN and Infinity as tools do."""
-    try:
-        return json.dumps(value, allow_nan=False)
-    except ValueError as exc:
-        if found := find_nonfinite(value, "$"):
-            raise ResourceError(
-                f"Resource result contains a non-finite float ({found.value!r}) at "
-                f"{found.path}; JSON cannot represent NaN or Infinity"
-            ) from exc
-        raise
+    payload = json.dumps(value)
+    # Parsing back checks values only: non-finite dict keys become valid strings.
+    if ("NaN" in payload or "Infinity" in payload) and (
+        found := find_nonfinite(json.loads(payload), "$")
+    ):
+        raise ResourceError(
+            f"Resource result contains a non-finite float ({found.value!r}) at "
+            f"{found.path}; JSON cannot represent NaN or Infinity"
+        )
+    return payload
 
 
 class ResourceContent(pydantic.BaseModel):
